@@ -1,0 +1,14 @@
+*{box-sizing:border-box}[hidden]{display:none!important}
+body{margin:0 auto;max-width:1100px;padding:16px;background:#100a24;color:#f3efff;font:18px 'Chakra Petch',sans-serif;text-align:center}
+h1{font-size:clamp(28px,6vw,52px);color:#ff5fb7;text-shadow:3px 3px #4b7bff;margin:8px}h2{font-size:clamp(22px,4vw,38px)}
+input,button,select{font:inherit;padding:11px 16px;margin:5px;border-radius:6px;border:2px solid #7b4dff;background:#1d1440;color:inherit}
+button{cursor:pointer;background:#7b4dff;transition:.2s}button:hover{transform:translateY(-2px);box-shadow:0 0 16px #ff5fb7}
+.alt{background:transparent}#home{display:flex;flex-direction:column;max-width:360px;margin:auto}
+#time{font-size:64px;color:#62a8ff}#time.low{color:#ff5fb7}#msg{color:#ff8fa3;min-height:1em}
+#stage{display:flex;flex-wrap:wrap;justify-content:center;gap:14px}
+.card{width:220px;padding:10px;background:#1d1440;border:3px solid #4b7bff}.card img{width:100%;aspect-ratio:2/3;object-fit:cover}
+.card.correct{border-color:#4dffb0;box-shadow:0 0 30px #4dffb0}.card.picked{outline:5px solid #ff5fb7}
+.anim .card.picked{animation:pop .7s}@keyframes pop{50%{transform:scale(1.12) rotate(2deg)}}
+#results button{display:flex;gap:10px;align-items:center;width:100%;text-align:left;background:#1d1440;margin:3px 0}#results img{width:40px}
+#admin{margin:20px 0}table{width:100%;border-collapse:collapse;margin-top:16px}td{padding:8px;border-bottom:1px solid #463384}
+@media(max-width:520px){.card{width:46%}}@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}

@@ -1,0 +1,175 @@
+const express = require('express'), http = require('http'), { Server } = require('socket.io');
+const anime = require('./anime');
+const app = express(), server = http.createServer(app), io = new Server(server);
+app.use(express.static(__dirname + '/public'));
+const rooms = new Map();
+const shuffle = a => a.map(v => [Math.random(), v]).sort((x, y) => x[0] - y[0]).map(v => v[1]);
+
+function view(room, cid) {
+  const admin = cid === room.admin, me = room.players.get(cid), reveal = room.phase === 'reveal' || room.phase === 'end';
+  return {
+    code: admin && room.hideCode ? null : room.code, admin, phase: room.phase, round: room.round, paused: room.paused != null,
+    left: room.paused ?? Math.max(0, room.endsAt - Date.now()), settings: room.settings, locked: room.locked, hideCode: room.hideCode,
+    question: room.q?.text, source: anime.getSource(), loaded: anime.pool.size,
+    players: [...room.players].map(([id, p]) => ({ id: admin ? id : undefined, name: p.name, score: p.score, on: p.on, sent: room.fakes.has(id) })),
+    adminScore: room.adminScore, mine: room.fakes.get(cid)?.anime.title, me: me?.name,
+    options: ['choose', 'reveal'].includes(room.phase) ? room.options.map(o => ({
+      title: o.anime.title, poster: o.anime.poster, year: o.anime.year,
+      ...(reveal && { correct: o.correct, author: o.author, picked: o.anime.id === room.picked, score: o.anime.score, rank: o.anime.rank })
+    })) : [],
+    history: room.history
+  };
+}
+function sync(room) {
+  room.touched = Date.now();
+  for (const s of io.sockets.sockets.values()) if (s.data.code === room.code) s.emit('state', view(room, s.data.cid));
+}
+function timer(room, ms, fn) {
+  clearTimeout(room.t); room.after = fn; room.endsAt = Date.now() + ms; room.paused = null;
+  room.t = setTimeout(fn, ms);
+}
+function stop(room) { clearTimeout(room.t); room.endsAt = 0; room.paused = null; }
+function startRound(room, repeat) {
+  const q = anime.question(room.used);
+  if (!q) return 'Anime baza se još učitava, pokušaj za par sekundi.';
+  if (!repeat) room.round++;
+  room.used.add(q.answer.id);
+  Object.assign(room, { q, phase: 'submit', fakes: new Map(), options: [], picked: null });
+  timer(room, room.settings.seconds * 1000, () => choose(room));
+  sync(room);
+}
+function choose(room) {
+  stop(room);
+  const fakes = shuffle([...room.fakes.values()]).slice(0, 3);
+  const taken = new Set([room.q.answer.id, ...[...room.fakes.values()].map(f => f.anime.id)]);
+  // random popuna: najmanje 1 fake, najviše onoliko koliko ima igrača (do 3)
+  const need = Math.max(1, Math.min(3, room.players.size));
+  for (const a of shuffle([...anime.pool.values()])) {
+    if (fakes.length >= need) break;
+    if (!taken.has(a.id)) fakes.push({ anime: a, author: 'Random' });
+  }
+  room.options = shuffle([{ anime: room.q.answer, correct: true }, ...fakes]);
+  room.phase = 'choose'; sync(room);
+}
+function pick(room, i) {
+  const o = room.options[i];
+  if (room.phase !== 'choose' || room.paused != null || !o) return;
+  room.picked = o.anime.id; room.phase = 'reveal';
+  let result = 'Niko nije dobio bodove';
+  if (o.correct) { room.adminScore += 1000; result = 'Streamer +1000'; }
+  else { const p = room.players.get(o.cid); if (p) { p.score += 1000; result = `${p.name} +1000`; } }
+  room.history.push({ round: room.round, question: room.q.text, answer: room.q.answer.title, picked: o.anime.title, result });
+  if (room.settings.auto) timer(room, 10000, () => next(room));
+  sync(room);
+}
+function next(room) {
+  if (room.round >= room.settings.rounds) { stop(room); room.phase = 'end'; return sync(room); }
+  return startRound(room);
+}
+function reset(room) {
+  stop(room); room.adminScore = 0; room.players.forEach(p => p.score = 0);
+  Object.assign(room, { phase: 'lobby', round: 0, history: [], q: null, options: [], fakes: new Map(), used: new Set() });
+}
+
+function command(room, a, v) {
+  const s = room.settings;
+  if (a === 'start' && ['lobby', 'end'].includes(room.phase)) {
+    if (!room.players.size) return 'Potreban je bar jedan igrač.';
+    reset(room); return startRound(room);
+  }
+  if (a === 'next' && room.phase === 'reveal' && room.paused == null) return next(room);
+  if (a === 'pause' && room.endsAt && room.paused == null) { room.paused = Math.max(0, room.endsAt - Date.now()); clearTimeout(room.t); }
+  if (a === 'resume' && room.paused != null) timer(room, room.paused, room.after);
+  else if (a === 'resume') return;
+  if (['restart', 'skip'].includes(a) && ['submit', 'choose'].includes(room.phase)) {
+    if (a === 'skip') { room.history.push({ round: room.round, question: room.q.text, result: 'Preskočeno' }); return next(room); }
+    return startRound(room, true);
+  }
+  if (a === 'end') { stop(room); room.phase = 'end'; }
+  if (a === 'reset') { room.adminScore = 0; room.players.forEach(p => p.score = 0); }
+  if (a === 'lock') room.locked = !room.locked;
+  if (a === 'code') room.hideCode = !room.hideCode;
+  if (['lateJoin', 'auto', 'sound', 'anim'].includes(a)) s[a] = !s[a];
+  if (a === 'rounds' && [5, 10].includes(+v)) s.rounds = +v;
+  if (a === 'seconds' && [30, 45, 60, 90].includes(+v)) s.seconds = +v;
+  if (a === 'debounce' && [500, 700, 1000].includes(+v)) s.debounce = +v;
+  if (a === 'kick' && room.players.has(v)) {
+    room.banned.add(v); room.banned.add('n:' + room.players.get(v).name.toLowerCase());
+    room.players.delete(v); room.fakes.delete(v);
+    for (const x of io.sockets.sockets.values()) if (x.data.code === room.code && x.data.cid === v) { x.data.code = null; x.emit('kicked'); }
+  }
+  sync(room);
+}
+
+io.on('connection', socket => {
+  const on = (ev, fn) => socket.on(ev, async (d, ack) => {
+    if (typeof ack !== 'function') return;
+    try { ack(await fn(d || {}) || {}); } catch (e) { console.error(e); ack({ error: 'Greška na serveru.' }); }
+  });
+  const enter = (room, cid) => { socket.data = { code: room.code, cid }; setImmediate(sync, room); return { code: room.code }; };
+  const current = () => rooms.get(socket.data.code);
+
+  on('create', ({ cid }) => {
+    if (typeof cid !== 'string' || cid.length < 16) return { error: 'Neispravan zahtjev.' };
+    if (rooms.size >= 200) return { error: 'Server je pun.' };
+    let code; do code = Math.random().toString(36).slice(2, 7).toUpperCase(); while (rooms.has(code) || code.length < 5);
+    const room = { code, admin: cid, players: new Map(), banned: new Set(), locked: false, hideCode: false,
+      settings: { rounds: 5, seconds: 45, debounce: 700, lateJoin: true, auto: false, sound: true, anim: true } };
+    reset(room); rooms.set(code, room);
+    return enter(room, cid);
+  });
+  on('join', ({ cid, code, name }) => {
+    const room = rooms.get(String(code).toUpperCase());
+    if (!room) return { error: 'Soba ne postoji.', gone: true };
+    if (typeof cid !== 'string' || cid.length < 16) return { error: 'Neispravan zahtjev.' };
+    if (cid === room.admin) return enter(room, cid);
+    name = String(name || '').trim().slice(0, 20);
+    let p = room.players.get(cid);
+    if (room.banned.has(cid) || (!p && room.banned.has('n:' + name.toLowerCase()))) return { error: 'Izbačen si iz ove sobe.', gone: true };
+    if (!p) {
+      if (!name) return { error: 'Upiši username.' };
+      if (room.locked) return { error: 'Soba je zaključana.' };
+      if (room.players.size >= 25) return { error: 'Soba je puna (25/25).' };
+      if (room.phase !== 'lobby' && !room.settings.lateJoin) return { error: 'Kasno priključivanje je isključeno.' };
+      if ([...room.players.values()].some(x => x.name.toLowerCase() === name.toLowerCase())) return { error: 'Username je zauzet.' };
+      room.players.set(cid, p = { name, score: 0 });
+    }
+    p.on = true;
+    return enter(room, cid);
+  });
+  on('cmd', ({ a, v }) => {
+    const room = current();
+    if (!room || socket.data.cid !== room.admin) return { error: 'Samo admin to može.' };
+    if (a === 'pick') return pick(room, v);
+    const error = command(room, a, v);
+    return error && { error };
+  });
+  let last = 0;
+  on('search', async ({ q }) => {
+    if (!current() || Date.now() - last < 400) return { list: [] };
+    last = Date.now();
+    return { list: (await anime.search(q)).map(({ id, title, year, poster }) => ({ id, title, year, poster })) };
+  });
+  on('submit', async ({ id, q }) => {
+    const room = current(), cid = socket.data.cid;
+    const open = () => room && room.phase === 'submit' && room.paused == null && room.players.has(cid);
+    if (!open()) return { error: 'Slanje trenutno nije moguće.' };
+    const round = room.q;
+    const a = anime.pool.get(id) || (await anime.search(q)).find(x => x.id === id);
+    if (!open() || room.q !== round) return { error: 'Vrijeme je isteklo.' };
+    if (!a) return { error: 'Nepoznat anime.' };
+    if (room.fakes.has(cid)) return { error: 'Već si poslao odgovor.' };
+    if (a.id === room.q.answer.id) return { error: 'To je tačan odgovor, izaberi drugi.' };
+    if ([...room.fakes.values()].some(f => f.anime.id === a.id)) return { error: 'Taj anime je već zauzet.' };
+    room.fakes.set(cid, { anime: a, author: room.players.get(cid).name, cid });
+    sync(room);
+  });
+  socket.on('disconnect', () => {
+    const room = current(), p = room?.players.get(socket.data.cid);
+    if (p) { p.on = [...io.sockets.sockets.values()].some(s => s.data.code === room.code && s.data.cid === socket.data.cid); sync(room); }
+  });
+});
+// brisanje soba u kojima 2 sata nema nikakve aktivnosti
+setInterval(() => rooms.forEach((r, c) => { if (Date.now() - r.touched > 72e5) { stop(r); rooms.delete(c); } }), 6e5);
+anime.load();
+server.listen(process.env.PORT || 3000, () => console.log('Server radi'));

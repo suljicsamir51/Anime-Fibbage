@@ -1,0 +1,9 @@
+<!doctype html><html lang="bs"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Anime Fibbage</title><link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@400;700&display=swap" rel="stylesheet"><link rel="stylesheet" href="style.css"></head>
+<body><h1>Anime Fibbage</h1><p id="msg" role="alert"></p><div id="load">Povezivanje…</div>
+<section id="home" hidden><input id="name" maxlength="20" placeholder="Username"><input id="code" maxlength="5" placeholder="Room code">
+<button id="join">Uđi u sobu</button><button id="create" class="alt">Kreiraj sobu (streamer)</button></section>
+<main id="game" hidden><div id="top"></div><div id="time"></div><h2 id="question"></h2>
+<div id="search" hidden><input id="q" placeholder="Upiši najmanje 4 slova animea" autocomplete="off"><div id="results"></div></div>
+<div id="stage"></div><aside id="admin"></aside><div id="board"></div><div id="history"></div></main>
+<script src="/socket.io/socket.io.js"></script><script src="script.js"></script></body></html>
