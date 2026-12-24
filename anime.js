@@ -1,12 +1,13 @@
 // Anime podaci: Jikan (MAL), a ako ne radi, AniList. Sve se drži samo u RAM-u.
-const pool = new Map(), cache = new Map();
-let source = 'jikan', chain = Promise.resolve();
+const offline = require('./data/anime.json'), byId = new Map(offline.map(a => [a.id, a]));
+const pool = new Map(byId), cache = new Map();
+let source = 'offline', api = 'jikan', chain = Promise.resolve();
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
 // jedan zahtjev po jedan, zbog limita API-ja
 function queued(fn) {
   const p = chain.then(fn);
-  chain = p.catch(() => {}).then(() => sleep(source === 'jikan' ? 1100 : 2200));
+  chain = p.catch(() => {}).then(() => sleep(api === 'jikan' ? 1100 : 2200));
   return p;
 }
 async function json(url, opt = {}) {
@@ -22,7 +23,7 @@ const anilist = a => ({ id: a.idMal, title: a.title.romaji, alt: [a.title.englis
   score: a.averageScore / 10, poster: a.coverImage.large });
 
 async function fetchList({ page = 1, q }) {
-  if (source === 'jikan') {
+  if (api === 'jikan') {
     const url = q ? `https://api.jikan.moe/v4/anime?sfw=true&limit=15&q=${encodeURIComponent(q)}`
       : `https://api.jikan.moe/v4/top/anime?sfw=true&page=${page}`;
     return (await json(url)).data.map(jikan);
@@ -33,26 +34,35 @@ async function fetchList({ page = 1, q }) {
   return d.data.Page.media.filter(a => a.idMal).map(anilist);
 }
 
+// Igra odmah radi iz data/anime.json; kad API proradi, prelazi na svježe podatke.
 async function load() {
-  try { await fetchList({ page: 1 }); } catch { source = 'anilist'; }
-  for (let page = 1; page <= (source === 'jikan' ? 120 : 80); page++) {
-    for (let t = 0; t < 4; t++) {
+  for (const name of ['jikan', 'anilist']) {
+    api = name;
+    const fresh = new Map();
+    let fails = 0;
+    for (let page = 1; page <= (api === 'jikan' ? 120 : 80) && fails < 3;) {
       try {
         const list = await queued(() => fetchList({ page }));
-        list.forEach(a => { if (!pool.has(a.id)) pool.set(a.id, { ...a, rank: a.rank || pool.size + 1 }); });
-        break;
-      } catch (e) { console.log('Učitavanje', page, e.message); await sleep(5000 * (t + 1)); }
+        list.forEach(a => { if (!fresh.has(a.id)) fresh.set(a.id, { ...a, rank: a.rank || fresh.size + 1 }); });
+        page++; fails = 0;
+        if (fresh.size >= 200) {
+          if (source !== api) { pool.clear(); source = api; }
+          fresh.forEach((a, id) => pool.set(id, a));
+        }
+      } catch (e) { console.log('Učitavanje', api, page, e.message); await sleep(5000 * ++fails); }
     }
+    if (source === api) return console.log(`Učitano ${pool.size} anime (${source})`);
   }
-  console.log(`Učitano ${pool.size} anime (${source})`);
+  console.log('API-ji ne rade, koristim rezervnu bazu.');
+  setTimeout(load, 6e5);
 }
 
 const norm = s => s.toLowerCase().normalize('NFKD').replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
 async function search(q) {
   q = norm(String(q).slice(0, 80));
   if (q.length < 4) return [];
-  let out = [...pool.values()].filter(a => [a.title, ...a.alt].some(t => norm(t).includes(q))).slice(0, 15);
-  if (out.length < 5) {
+  let out = [...new Map([...byId, ...pool]).values()].filter(a => [a.title, ...a.alt].some(t => norm(t).includes(q))).slice(0, 15);
+  if (out.length < 5 && source !== 'offline') {
     if (!cache.has(q)) {
       if (cache.size > 500) cache.clear();
       cache.set(q, queued(() => fetchList({ q })).catch(() => { cache.delete(q); return []; }));
@@ -78,8 +88,9 @@ function question(used) {
   while (options.length) {
     const o = options.splice(Math.random() * options.length | 0, 1)[0];
     const [best, second] = all.filter(o.f);
-    const text = `Which anime ${o.text} has the highest ${source === 'jikan' ? 'MAL' : 'AniList'} score?`;
+    const text = `Which anime ${o.text} has the highest ${{ jikan: 'MAL', anilist: 'AniList', offline: 'average' }[source]} score?`;
     if (second && best.score > second.score && !used.has(best.id)) return { text, answer: best };
   }
 }
-module.exports = { pool, load, search, question, getSource: () => source };
+const get = id => pool.get(id) || byId.get(id);
+module.exports = { get, pool, load, search, question, getSource: () => source };

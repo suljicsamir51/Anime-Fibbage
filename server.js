@@ -1,6 +1,7 @@
 const express = require('express'), http = require('http'), { Server } = require('socket.io');
 const anime = require('./anime');
 const app = express(), server = http.createServer(app), io = new Server(server);
+app.get('/qr.js', (req, res) => res.sendFile(require.resolve('qrcode-generator')));
 app.use(express.static(__dirname + '/public'));
 const rooms = new Map();
 const shuffle = a => a.map(v => [Math.random(), v]).sort((x, y) => x[0] - y[0]).map(v => v[1]);
@@ -10,7 +11,7 @@ function view(room, cid) {
   return {
     code: admin && room.hideCode ? null : room.code, admin, phase: room.phase, round: room.round, paused: room.paused != null,
     left: room.paused ?? Math.max(0, room.endsAt - Date.now()), settings: room.settings, locked: room.locked, hideCode: room.hideCode,
-    question: room.q?.text, source: anime.getSource(), loaded: anime.pool.size,
+    question: room.q?.text, total: room.total, source: anime.getSource(), loaded: anime.pool.size,
     players: [...room.players].map(([id, p]) => ({ id: admin ? id : undefined, name: p.name, score: p.score, on: p.on, sent: room.fakes.has(id) })),
     adminScore: room.adminScore, mine: room.fakes.get(cid)?.anime.title, me: me?.name,
     options: ['choose', 'reveal'].includes(room.phase) ? room.options.map(o => ({
@@ -35,7 +36,8 @@ function startRound(room, repeat) {
   if (!repeat) room.round++;
   room.used.add(q.answer.id);
   Object.assign(room, { q, phase: 'submit', fakes: new Map(), options: [], picked: null });
-  timer(room, room.settings.seconds * 1000, () => choose(room));
+  room.total = room.settings.seconds * 1000;
+  timer(room, room.total, () => choose(room));
   sync(room);
 }
 function choose(room) {
@@ -53,13 +55,14 @@ function choose(room) {
 }
 function pick(room, i) {
   const o = room.options[i];
-  if (room.phase !== 'choose' || room.paused != null || !o) return;
+  if (room.paused != null) return { error: 'Prvo nastavi igru.' };
+  if (room.phase !== 'choose' || !o) return;
   room.picked = o.anime.id; room.phase = 'reveal';
   let result = 'Niko nije dobio bodove';
   if (o.correct) { room.adminScore += 1000; result = 'Streamer +1000'; }
   else { const p = room.players.get(o.cid); if (p) { p.score += 1000; result = `${p.name} +1000`; } }
   room.history.push({ round: room.round, question: room.q.text, answer: room.q.answer.title, picked: o.anime.title, result });
-  if (room.settings.auto) timer(room, 10000, () => next(room));
+  if (room.settings.auto) timer(room, room.total = 15000, () => next(room));
   sync(room);
 }
 function next(room) {
@@ -155,14 +158,15 @@ io.on('connection', socket => {
     const open = () => room && room.phase === 'submit' && room.paused == null && room.players.has(cid);
     if (!open()) return { error: 'Slanje trenutno nije moguće.' };
     const round = room.q;
-    const a = anime.pool.get(id) || (await anime.search(q)).find(x => x.id === id);
+    const a = anime.get(id) || (await anime.search(q)).find(x => x.id === id);
     if (!open() || room.q !== round) return { error: 'Vrijeme je isteklo.' };
     if (!a) return { error: 'Nepoznat anime.' };
     if (room.fakes.has(cid)) return { error: 'Već si poslao odgovor.' };
     if (a.id === room.q.answer.id) return { error: 'To je tačan odgovor, izaberi drugi.' };
     if ([...room.fakes.values()].some(f => f.anime.id === a.id)) return { error: 'Taj anime je već zauzet.' };
     room.fakes.set(cid, { anime: a, author: room.players.get(cid).name, cid });
-    sync(room);
+    // svi spojeni igrači su poslali: ne čekaj istek vremena
+    if ([...room.players].every(([k, p]) => !p.on || room.fakes.has(k))) choose(room); else sync(room);
   });
   socket.on('disconnect', () => {
     const room = current(), p = room?.players.get(socket.data.cid);

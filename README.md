@@ -1,5 +1,5 @@
 # Anime Fibbage
-Bez baze podataka: sobe i bodovi su u RAM-u servera. Anime podaci dolaze sa Jikan (MAL) API-ja, a ako on ne radi, sa AniList-a.
+Bez baze podataka: sobe i bodovi su u RAM-u servera. Anime podaci dolaze sa Jikan (MAL) API-ja, a ako on ne radi, sa AniList-a. Ako ne rade ni jedan ni drugi, koristi se `data/anime.json` (uploaduj i folder `data`). Izvor rezervne baze: [anime-offline-database](https://github.com/manami-project/anime-offline-database), licenca ODbL 1.0.
 
 ## Lokalno
 Instaliraj Node.js 18+, zatim `npm install` i `npm start`, pa otvori http://localhost:3000
