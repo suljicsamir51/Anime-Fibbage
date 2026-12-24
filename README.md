@@ -39,7 +39,7 @@ Emoji reakcije, obavijesti o ulasku/izlasku, avatari, napredak slanja odgovora, 
 
 ## Pitanja i provjera izvora
 
-- `data/questions.json` sadrži 50 ručno pripremljenih anime pitanja. Svako pitanje ima ID odgovora iz offline kataloga i direktan MyAnimeList izvor koji se prikazuje igračima/hostu tokom runde.
+- `data/questions.json` sadrži 45 ručno pripremljena, teža anime pitanja. Baza uključuje 25 pozicija sa MyAnimeList Top Anime liste za snapshot od 23. decembra 2026, popularnost, omiljene likove i provjerene industrijske rekorde. Svako pitanje ima ID odgovora iz offline kataloga i izvor koji se prikazuje igračima/hostu tokom runde. Izvori mogu biti MyAnimeList, Guinness World Records, Parrot Analytics i drugi relevantni izdavači.
 - Nakon što se potroše ručno pripremljena pitanja, igra nastavlja koristiti automatska pitanja o najbolje ocijenjenim animeima iz MAL/AniList kataloga.
-- Prije objave pokreni `node provjera.js`. Skripta provjerava da li svaki odgovor postoji u offline katalogu i da li svaki unos ima tekst i izvor.
+- Prije objave pokreni `node provjera.js`. Skripta provjerava da li svaki odgovor postoji u offline katalogu i da li svaki unos ima tekst, naziv izvora i HTTPS link. Pitanja koja koriste dnevni MAL ranking imaju datum snapshot-a u tekstu jer se pozicije mijenjaju.
 - Offline katalog sadrži 3.000 anime unosa; online API-ji se koriste za osvježavanje i dodatnu pretragu.

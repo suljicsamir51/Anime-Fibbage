@@ -14,7 +14,7 @@ const opis = a => `ID ${a.id} | ${a.title} (${a.year || '?'}, ${a.type || '?'})`
   let errors = 0;
   for (const [i, p] of list.entries()) {
     const a = anime.get(p.odgovorId);
-    const valid = p.pitanje && a && /^https:\/\//.test(p.izvor) && p.izvor.includes(String(p.odgovorId));
+    const valid = p.pitanje && a && /^https:\/\//.test(p.izvor) && p.izvorNaziv;
     if (!valid) errors++;
     console.log(`${i + 1}. ${valid ? 'OK   ' + opis(a) : 'GREŠKA: ' + JSON.stringify(p)}`);
   }
