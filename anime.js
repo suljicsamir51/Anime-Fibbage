@@ -1,5 +1,6 @@
 // Anime podaci: Jikan (MAL), a ako ne radi, AniList. Sve se drži samo u RAM-u.
 const offline = require('./data/anime.json'), byId = new Map(offline.map(a => [a.id, a]));
+const curatedQuestions = require('./data/questions.json');
 const pool = new Map(byId), cache = new Map();
 let source = 'offline', api = 'jikan', chain = Promise.resolve();
 const sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -99,7 +100,12 @@ async function search(q) {
 
 // Pitanje: najbolje ocijenjen anime unutar filtera. Pool se puni po ocjeni, pa je odgovor tačan i dok se još učitava.
 function question(used) {
-  const all = [...pool.values()].sort((a, b) => b.score - a.score), options = [];
+  const curated = curatedQuestions.filter(q => !used.has(q.odgovorId) && byId.has(q.odgovorId));
+  if (curated.length) {
+    const q = curated[Math.floor(Math.random() * curated.length)];
+    return { text: q.pitanje, answer: byId.get(q.odgovorId), source: q.izvor, sourceLabel: q.izvorNaziv, curated: true };
+  }
+  const all = [...pool.values()].sort((a, b) => (b.score || 0) - (a.score || 0)), options = [];
   for (const a of all) {
     if (!a.year) continue;
     const y = a.year, add = (text, f) => options.push({ text, f });
@@ -113,7 +119,7 @@ function question(used) {
     const o = options.splice(Math.random() * options.length | 0, 1)[0];
     const [best, second] = all.filter(o.f);
     const text = `Which anime ${o.text} has the highest ${{ jikan: 'MAL', anilist: 'AniList', offline: 'average' }[source]} score?`;
-    if (second && best.score > second.score && !used.has(best.id)) return { text, answer: best };
+    if (second && best.score > second.score && !used.has(best.id)) return { text, answer: best, source: `https://myanimelist.net/anime/${best.id}`, sourceLabel: source === 'anilist' ? 'Anime entry (MyAnimeList); score data from AniList' : 'Anime entry (MyAnimeList)', curated: false };
   }
 }
 const get = id => pool.get(id) || byId.get(id);

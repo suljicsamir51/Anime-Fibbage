@@ -114,6 +114,8 @@ function render() {
   $('home').hidden = true; $('game').hidden = false; $('game').className = `${still() ? '' : 'anim'} ${s.admin ? 'host' : ''} ${s.phase}`;
   put($('top'), `<span>Room <b>${s.code || 'hidden'}</b></span><span>Round <b>${s.round}/${s.settings.rounds}</b></span><span>Players <b>${s.players.length}/25</b></span>${s.paused ? '<span class="paused">Paused</span>' : ''}<button type="button" class="leave" data-leave>${s.admin ? 'Close room' : 'Leave room'}</button>`);
   $('question').textContent = s.phase === 'lobby' ? (s.admin ? 'Waiting for players' : `Hi ${s.me}, waiting for the host`) : s.phase === 'end' ? 'Game over' : s.question;
+  $('proof').hidden = !s.questionSource || !['submit', 'choose', 'reveal'].includes(s.phase);
+  $('proof').innerHTML = s.questionSource ? `Fact check: <a href="${esc(s.questionSource)}" target="_blank" rel="noopener noreferrer">${esc(s.questionSourceLabel || 'Open source')}</a>` : '';
   $('search').hidden = !(s.phase === 'submit' && !s.admin && !s.mine && !s.paused);
   put($('lobby'), s.phase === 'lobby' ? `${s.admin ? `<div class="join">${join(s)}</div>` : ''}<div class="chips">${s.players.map(p => `<span>${esc(p.name)}</span>`).join('')}</div>` : '');
   const ranked = [...s.players].sort((a, b) => b.score - a.score), place = p => 1 + ranked.filter(x => x.score > p.score).length;
@@ -148,7 +150,7 @@ function render() {
   put($('winner'), s.phase !== 'end' ? '' : `<div class="banner ${lead}">${lead === 'host' ? 'Host wins!' : lead === 'chat' ? 'Chat wins!' : 'It’s a draw!'}<small>${host} : ${chat}</small></div>`);
   put($('board'), `<h3>Chat players</h3><table>${[...s.players].sort((a, b) => b.score - a.score).map((p, i) =>
     `<tr><td>${i + 1}. ${esc(p.name)}${p.on ? '' : ' (offline)'}${p.sent && s.phase === 'submit' ? ' ✓' : ''}</td><td>${p.score}</td>${s.admin ? `<td><button class="kick" data-a="kick" data-v="${p.id}" aria-label="Remove ${esc(p.name)}" title="Remove player">✕</button></td>` : ''}</tr>`).join('')}</table>`);
-  put($('history'), s.history.length ? fold('hist', 'Round history', s.history.map(h => `<p>${h.round}. ${esc(h.question)} ${h.answer ? `Answer: ${esc(h.answer)}. Picked: ${esc(h.picked)}.` : ''} ${esc(h.result)}</p>`).join('')) : '');
+  put($('history'), s.history.length ? fold('hist', 'Round history', s.history.map(h => `<p>${h.round}. ${esc(h.question)} ${h.answer ? `Answer: ${esc(h.answer)}. Picked: ${esc(h.picked)}.` : ''} ${esc(h.result)} ${h.source ? `<a href="${esc(h.source)}" target="_blank" rel="noopener noreferrer">Source</a>` : ''}</p>`).join('')) : '');
 }
 setInterval(() => {
   const active = S && (S.phase === 'submit' || (S.phase === 'reveal' && S.left));

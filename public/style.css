@@ -155,3 +155,8 @@ td+td{text-align:right;font-weight:800}
   *{animation:none!important;transition:none!important}
   .confetti,#petals{display:none!important}
 }
+
+/* Direct source link for each curated question */
+.proof { margin: -0.35rem 0 1rem; font-size: .82rem; opacity: .82; }
+.proof a, #history a { color: #f6b45d; text-decoration: underline; text-underline-offset: 3px; }
+.proof a:hover, #history a:hover { color: #ffd18f; }

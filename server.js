@@ -18,7 +18,7 @@ function view(room, cid) {
   return {
     code: admin && room.hideCode ? null : room.code, admin, phase: room.phase, round: room.round, paused: room.paused != null,
     left: room.paused ?? Math.max(0, room.endsAt - Date.now()), settings: room.settings, locked: room.locked, hideCode: room.hideCode,
-    question: room.q?.text, total: room.total, source: anime.getSource(), loaded: anime.pool.size,
+    question: room.q?.text, questionSource: room.q?.source, questionSourceLabel: room.q?.sourceLabel, total: room.total, source: anime.getSource(), loaded: anime.pool.size,
     players: [...room.players].map(([id, p]) => ({ id: admin ? id : undefined, name: p.name, score: p.score, on: p.on, sent: room.fakes.has(id) })),
     adminScore: room.adminScore, chatScore: [...room.players.values()].reduce((sum, p) => sum + p.score, room.leftScore), mine: room.fakes.get(cid)?.anime.title, me: me?.name,
     options: ['choose', 'reveal'].includes(room.phase) ? room.options.map(o => ({
@@ -68,7 +68,7 @@ function pick(room, i) {
   let result = 'Nobody scored';
   if (o.correct) { room.adminScore += 1000; result = 'Host +1000'; }
   else { const p = room.players.get(o.cid); if (p) { p.score += 1000; result = `Chat +1000 (${p.name})`; } }
-  room.history.push({ round: room.round, question: room.q.text, answer: room.q.answer.title, picked: o.anime.title, result });
+  room.history.push({ round: room.round, question: room.q.text, answer: room.q.answer.title, picked: o.anime.title, result, source: room.q.source });
   if (room.settings.auto) timer(room, room.total = 15000, () => next(room));
   sync(room);
 }
@@ -78,7 +78,7 @@ function next(room) {
 }
 function reset(room) {
   stop(room); room.adminScore = room.leftScore = 0; room.players.forEach(p => p.score = 0);
-  Object.assign(room, { phase: 'lobby', round: 0, history: [], q: null, options: [], fakes: new Map(), used: new Set() });
+  Object.assign(room, { phase: 'lobby', round: 0, history: [], q: null, options: [], fakes: new Map(), pending: new Set(), used: new Set() });
 }
 
 function command(room, a, v) {
@@ -182,15 +182,18 @@ io.on('connection', socket => {
     const room = current(), cid = socket.data.cid;
     const open = () => room && room.phase === 'submit' && room.paused == null && room.players.has(cid);
     if (!open()) return { error: 'You can’t submit right now.' };
-    const round = room.q;
-    const a = anime.get(id) || (await anime.search(q)).find(x => x.id === id);
-    if (!open() || room.q !== round) return { error: 'Time’s up.' };
-    if (!a) return { error: 'Unknown anime.' };
-    if (room.fakes.has(cid)) return { error: 'You already submitted an answer.' };
-    if (a.id === room.q.answer.id) return { error: 'That’s the correct answer. Pick a different one.' };
-    if ([...room.fakes.values()].some(f => f.anime.id === a.id)) return { error: 'Someone already picked that anime.' };
-    room.fakes.set(cid, { anime: a, author: room.players.get(cid).name, cid });
-    maybeChoose(room);
+    if (room.fakes.has(cid) || room.pending.has(cid)) return { error: 'You already submitted an answer.' };
+    const round = room.q; room.pending.add(cid);
+    try {
+      const numericId = Number(id);
+      const a = anime.get(numericId) || (await anime.search(q)).find(x => x.id === numericId);
+      if (!open() || room.q !== round) return { error: 'Time’s up.' };
+      if (!a) return { error: 'Unknown anime.' };
+      if (a.id === room.q.answer.id) return { error: 'That’s the correct answer. Pick a different one.' };
+      if ([...room.fakes.values()].some(f => f.anime.id === a.id)) return { error: 'Someone already picked that anime.' };
+      room.fakes.set(cid, { anime: a, author: room.players.get(cid).name, cid });
+      maybeChoose(room);
+    } finally { room.pending.delete(cid); }
   });
   let lastReact = 0;
   on('react', ({ e }) => {

@@ -36,3 +36,10 @@ Emoji reakcije, obavijesti o ulasku/izlasku, avatari, napredak slanja odgovora, 
 - Dugme ✨ gore desno gasi animacije samo na tvom uređaju.
 - Igrač ima **Leave room**, host ima **Close room** (gasi sobu za sve). Bodovi igrača koji izađe ostaju chatu.
 - Manje animacija, bez blura i 3D nagiba karti, pri otkrivanju se mijenja samo jedna karta, brža pretraga na serveru.
+
+## Pitanja i provjera izvora
+
+- `data/questions.json` sadrži 50 ručno pripremljenih anime pitanja. Svako pitanje ima ID odgovora iz offline kataloga i direktan MyAnimeList izvor koji se prikazuje igračima/hostu tokom runde.
+- Nakon što se potroše ručno pripremljena pitanja, igra nastavlja koristiti automatska pitanja o najbolje ocijenjenim animeima iz MAL/AniList kataloga.
+- Prije objave pokreni `node provjera.js`. Skripta provjerava da li svaki odgovor postoji u offline katalogu i da li svaki unos ima tekst i izvor.
+- Offline katalog sadrži 3.000 anime unosa; online API-ji se koriste za osvježavanje i dodatnu pretragu.
