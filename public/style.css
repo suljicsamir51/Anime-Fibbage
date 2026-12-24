@@ -1,12 +1,12 @@
 @import url('https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,800&family=Nunito:wght@500;700;800&display=swap');
 
 :root{
-  color-scheme:dark;
-  --bg:#211a1d;--panel:#2e2427;--panel2:#3a2d2f;--line:#55423f;
-  --text:#fbf1e4;--muted:#c4ad9d;
-  --amber:#f2b266;--rose:#e58c86;--green:#93c48b;--red:#e8737a;--ink:#33201a;
-  --display:'Fraunces',Georgia,serif;--body:'Nunito',system-ui,sans-serif;
-  --shadow:0 8px 24px #0004;
+ color-scheme:dark;
+ --bg:#211a1d;--panel:#2e2427;--panel2:#3a2d2f;--line:#55423f;
+ --text:#fbf1e4;--muted:#c4ad9d;
+ --amber:#f2b266;--rose:#e58c86;--green:#93c48b;--red:#e8737a;--ink:#33201a;
+ --display:'Fraunces',Georgia,serif;--body:'Nunito',system-ui,sans-serif;
+ --shadow:0 8px 24px #0004;
 }
 *{box-sizing:border-box;scrollbar-width:thin;scrollbar-color:var(--line) transparent}
 [hidden]{display:none!important}
@@ -139,21 +139,21 @@ td+td{text-align:right;font-weight:800}
 @keyframes fall{from{opacity:1}to{opacity:1;transform:translateY(105vh) rotate(540deg)}}
 
 @media(max-width:600px){
-  body{padding:18px 12px 34px}
-  #home{padding:22px 18px}
-  #stage{gap:12px}
-  .card{width:calc(50% - 8px);padding:7px 7px 11px}
-  .card h3{font-size:15px}
-  .card p{font-size:11px}
-  #admin{bottom:7px;gap:7px;padding:8px}
-  #admin>button{font-size:13px;padding:9px 11px}
-  #board,#history{padding:10px 12px}
-  .step i{height:110px!important;font-size:36px}
-  .s1 i{height:150px!important}
+ body{padding:18px 12px 34px}
+ #home{padding:22px 18px}
+ #stage{gap:12px}
+ .card{width:calc(50% - 8px);padding:7px 7px 11px}
+ .card h3{font-size:15px}
+ .card p{font-size:11px}
+ #admin{bottom:7px;gap:7px;padding:8px}
+ #admin>button{font-size:13px;padding:9px 11px}
+ #board,#history{padding:10px 12px}
+ .step i{height:110px!important;font-size:36px}
+ .s1 i{height:150px!important}
 }
 @media(prefers-reduced-motion:reduce){
-  *{animation:none!important;transition:none!important}
-  .confetti,#petals{display:none!important}
+ *{animation:none!important;transition:none!important}
+ .confetti,#petals{display:none!important}
 }
 
 /* Direct source link for each curated question */

@@ -32,6 +32,6 @@ img.noimg{min-height:60px;background:linear-gradient(135deg,#4a3538,#5a3f36)}
 .calm .confetti{display:none}
 
 @media(max-width:600px){
-  h1{font-size:38px}
-  #reacts button{width:42px;height:42px}
+ h1{font-size:38px}
+ #reacts button{width:42px;height:42px}
 }
