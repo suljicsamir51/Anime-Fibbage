@@ -11,10 +11,25 @@ function entered(r) {
   if (r.code) { code = r.code; history.replaceState(0, '', '?room=' + code); }
   else { if (r.gone) home(); $('home').hidden = !!S; }
 }
-function beep(f, d = .15) {
+function tone(freq, start, duration, volume = .035, type = 'sine') {
+  if (!audio) return;
+  const osc = audio.createOscillator(), gain = audio.createGain();
+  osc.type = type; osc.frequency.setValueAtTime(freq, audio.currentTime + start);
+  gain.gain.setValueAtTime(.0001, audio.currentTime + start);
+  gain.gain.exponentialRampToValueAtTime(volume, audio.currentTime + start + .025);
+  gain.gain.exponentialRampToValueAtTime(.0001, audio.currentTime + start + duration);
+  osc.connect(gain).connect(audio.destination); osc.start(audio.currentTime + start); osc.stop(audio.currentTime + start + duration + .03);
+}
+function beep(kind = 'tap') {
   if (!audio || !S?.settings.sound) return;
-  const o = audio.createOscillator(), g = audio.createGain();
-  o.frequency.value = f; g.gain.value = .08; o.connect(g).connect(audio.destination); o.start(); o.stop(audio.currentTime + d);
+  const sounds = {
+    tap: [[660, 0, .11, .025], [880, .045, .14, .018]],
+    reveal: [[523, 0, .2, .025], [659, .08, .24, .025], [784, .16, .34, .025]],
+    card: [[440, 0, .12, .018], [587, .05, .16, .02]],
+    tick: [[740, 0, .07, .012]],
+    success: [[523, 0, .2, .025], [659, .1, .24, .025], [784, .2, .4, .03]]
+  };
+  (sounds[kind] || sounds.tap).forEach(([f, t, d, v]) => tone(f, t, d, v));
 }
 document.addEventListener('pointerdown', () => { audio ||= new AudioContext(); });
 socket.on('connect', () => {
@@ -30,17 +45,17 @@ $('join').onclick = () => { localStorage.name = $('name').value.trim(); send('jo
 $('q').oninput = () => {
   clearTimeout(deb); $('results').innerHTML = '';
   const q = $('q').value.trim();
-  if (q.length < 4) return;
+  if (q.length < 2) return;
   deb = setTimeout(() => send('search', { q }, r => {
     if (q !== $('q').value.trim()) return;
     $('results').innerHTML = (r.list || []).map(a => `<button data-id="${a.id}"><img src="${esc(a.poster)}" alt=""><span>${esc(a.title)}<small>${a.year || ''}</small></span></button>`).join('') || '<p>No matches. Try another title.</p>';
-  }), S.settings.debounce);
+  }), Math.min(250, S?.settings.debounce || 250));
 };
 document.addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return;
   const { a, v, id } = b.dataset;
-  if (id) send('submit', { id: +id, q: $('q').value }, r => { if (!r.error) beep(700); });
-  if (a) { if (['kick', 'end', 'reset', 'skip', 'restart'].includes(a) && !confirm('Are you sure?')) return; send('cmd', { a, v: a === 'pick' ? +v : v }); }
+  if (id) send('submit', { id: +id, q: $('q').value }, r => { if (!r.error) beep('tap'); });
+  if (a) { if (['kick', 'end', 'reset', 'lobby', 'skip', 'restart'].includes(a) && !confirm('Are you sure?')) return; send('cmd', { a, v: a === 'pick' ? +v : v }); }
 });
 document.addEventListener('change', e => { if (e.target.dataset.s) send('cmd', { a: e.target.dataset.s, v: e.target.value }); });
 
@@ -64,16 +79,16 @@ function reveal(s) {
   if (shown < s.options.length) flip = setInterval(() => {
     if (S.paused) return;
     shown++; const last = shown >= S.options.length;
-    beep(last ? 1050 : 300 + shown * 80, last ? .6 : .15);
+    beep(last ? 'success' : 'card');
     if (last) clearInterval(flip);
     render();
-  }, 1500);
+  }, 650);
 }
 socket.on('state', s => {
   if (s.phase === 'reveal' && lastPhase !== 'reveal') { S = s; reveal(s); }
   if (s.phase !== 'reveal') clearInterval(flip);
   S = s; end = Date.now() + s.left;
-  if (s.phase !== lastPhase) { msg(); $('q').value = ''; $('results').innerHTML = ''; if (s.phase !== 'reveal') beep(500, .4); lastPhase = s.phase; }
+  if (s.phase !== lastPhase) { msg(); $('q').value = ''; $('results').innerHTML = ''; if (s.phase === 'reveal') beep('reveal'); else if (s.phase === 'choose') beep('tap'); lastPhase = s.phase; }
   render();
 });
 function render() {
@@ -90,7 +105,7 @@ function render() {
   put($('stage'), s.phase === 'submit' && s.mine ? `<p class="sent">Locked in: <b>${esc(s.mine)}</b></p>` : s.options.map((o, i) => {
     const up = s.phase === 'reveal' && order.indexOf(i) < shown, fresh = up && order.indexOf(i) === shown - 1;
     const can = s.admin && s.phase === 'choose';
-    return `<${can ? 'button data-a="pick" data-v="' + i + '"' : 'div'} class="card ${up && o.correct ? 'correct' : ''} ${fresh ? 'fresh' : ''} ${o.picked ? 'picked' : ''}"><img src="${esc(o.poster)}" alt=""><h3>${esc(o.title)}</h3><p>${o.year || ''}</p>${
+    return `<${can ? 'button data-a="pick" data-v="' + i + '"' : 'div'} class="card ${up && o.correct ? 'correct' : ''} ${up && !o.correct ? 'incorrect' : ''} ${fresh ? 'fresh' : ''} ${o.picked ? 'picked' : ''}"><img src="${esc(o.poster)}" alt=""><h3>${esc(o.title)}</h3><p>${o.year || ''}</p>${
       up ? `<p>${{ jikan: 'MAL', anilist: 'AniList', offline: 'Score' }[s.source]} ${o.score || '?'}, rank #${o.rank || '?'}</p><p>${o.correct ? 'Correct answer' : 'Bluff by ' + esc(o.author)}</p>${o.picked ? '<p class="tag">Host\'s pick</p>' : ''}`
       : s.phase === 'reveal' ? `<p class="wait">?</p>${o.picked ? '<p class="tag">Host\'s pick</p>' : ''}` : ''}</${can ? 'button' : 'div'}>`;
   }).join(''));
@@ -98,11 +113,11 @@ function render() {
   const sw = (key, label, on) => `<button class="switch" role="switch" aria-checked="${!!on}" data-a="${key}">${label}<i></i></button>`;
   const row = (label, key, list, unit) => `<label>${label}${select(key, list, unit)}</label>`;
   put($('admin'), !s.admin ? '' : [
-    ['lobby', 'end'].includes(s.phase) ? btn('start', s.phase === 'end' ? 'Play again' : 'Start game') : '',
+    s.phase === 'lobby' ? btn('start', 'Start game') : s.phase === 'end' ? btn('start', 'Play again') + btn('lobby', 'Back to lobby') : '',
     s.phase === 'reveal' ? btn('next', s.round >= t.rounds ? 'Show winner' : 'Next round') : '',
     playing ? btn(s.paused ? 'resume' : 'pause', s.paused ? 'Resume' : 'Pause') : '',
     fold('opts', '⚙ Settings', `<div class="panel">
-      ${row('Rounds', 'rounds', [5, 10], 'rounds')}${row('Answer time', 'seconds', [30, 45, 60, 90], 'sec')}${row('Search delay', 'debounce', [500, 700, 1000], 'ms')}
+      ${row('Rounds', 'rounds', [5, 10], 'rounds')}${row('Answer time', 'seconds', [30, 45, 60, 90], 'sec')}${row('Search response', 'debounce', [150, 250, 400], 'ms')}
       ${sw('lateJoin', 'Allow late join', t.lateJoin)}${sw('auto', 'Auto next round', t.auto)}${sw('sound', 'Sound', t.sound)}${sw('anim', 'Animations', t.anim)}
       ${sw('lock', 'Lock room', s.locked)}${sw('code', 'Hide room code', s.hideCode)}
       <div class="danger">${['submit', 'choose'].includes(s.phase) ? btn('restart', 'Restart round') + btn('skip', 'Skip question') : ''}${btn('reset', 'Reset scores')}${playing ? btn('end', 'End game') : ''}</div>
@@ -117,7 +132,7 @@ setInterval(() => {
   const sec = active ? Math.ceil((S.paused ? S.left : Math.max(0, end - Date.now())) / 1000) : '';
   $('time').style.setProperty('--p', sec === '' ? 0 : Math.min(100, sec * 1e5 / S.total));
   $('time').textContent = sec; $('time').className = sec && sec <= 10 ? 'low' : '';
-  if (sec !== lastSec && sec && sec <= 5 && !S.paused) beep(440);
+  if (sec !== lastSec && sec && sec <= 5 && !S.paused) beep('tick');
   lastSec = sec;
 }, 250);
 $('home').addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.tagName === 'INPUT') $('join').click(); });

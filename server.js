@@ -90,12 +90,13 @@ function command(room, a, v) {
   }
   if (a === 'end') { stop(room); room.phase = 'end'; }
   if (a === 'reset') { room.adminScore = 0; room.players.forEach(p => p.score = 0); }
+  if (a === 'lobby') reset(room);
   if (a === 'lock') room.locked = !room.locked;
   if (a === 'code') room.hideCode = !room.hideCode;
   if (['lateJoin', 'auto', 'sound', 'anim'].includes(a)) s[a] = !s[a];
   if (a === 'rounds' && [5, 10].includes(+v)) s.rounds = +v;
   if (a === 'seconds' && [30, 45, 60, 90].includes(+v)) s.seconds = +v;
-  if (a === 'debounce' && [500, 700, 1000].includes(+v)) s.debounce = +v;
+  if (a === 'debounce' && [150, 250, 400].includes(+v)) s.debounce = +v;
   if (a === 'kick' && room.players.has(v)) {
     room.banned.add(v); room.banned.add('n:' + room.players.get(v).name.toLowerCase());
     room.players.delete(v); room.fakes.delete(v);
@@ -117,7 +118,7 @@ io.on('connection', socket => {
     if (rooms.size >= 200) return { error: 'The server is full.' };
     let code; do code = Math.random().toString(36).slice(2, 7).toUpperCase(); while (rooms.has(code) || code.length < 5);
     const room = { code, admin: cid, players: new Map(), banned: new Set(), locked: false, hideCode: false,
-      settings: { rounds: 5, seconds: 45, debounce: 700, lateJoin: true, auto: false, sound: true, anim: true } };
+      settings: { rounds: 5, seconds: 45, debounce: 250, lateJoin: true, auto: false, sound: true, anim: true } };
     reset(room); rooms.set(code, room);
     return enter(room, cid);
   });
@@ -149,7 +150,7 @@ io.on('connection', socket => {
   });
   let last = 0;
   on('search', async ({ q }) => {
-    if (!current() || Date.now() - last < 400) return { list: [] };
+    if (!current() || Date.now() - last < 120) return { list: [] };
     last = Date.now();
     return { list: (await anime.search(q)).map(({ id, title, year, poster }) => ({ id, title, year, poster })) };
   });

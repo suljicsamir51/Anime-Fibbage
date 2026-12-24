@@ -14,3 +14,12 @@ Svaki novi commit pokreće deploy (i briše aktivne sobe).
 ## Igra
 Streamer klikne "Kreiraj sobu" i šalje igračima link `https://tvoja-app.onrender.com/?room=KOD`.
 Streamer i admin ekran su vezani za browser u kojem je soba kreirana.
+
+## Update: Anime Fibbage refresh
+
+- Anime lookup now searches the local catalogue immediately and ranks exact/prefix title matches first. Remote fallback searches no longer wait behind the long-running catalogue import queue.
+- Search starts after two characters and uses a shorter response delay.
+- The answer reveal is faster and uses a flip-style card animation with distinct correct (green) and incorrect (red) states.
+- Replaced harsh oscillator beeps with short, softer synthesized UI chimes.
+- The host can use **Back to lobby** after a finished match; this clears the round history and scores while keeping the room and players.
+- Refreshed the layout, scoreboard, lobby, cards, timer, and host settings panel with a dark purple/orange visual theme.

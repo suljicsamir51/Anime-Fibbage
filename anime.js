@@ -60,17 +60,36 @@ async function load() {
 const norm = s => s.toLowerCase().normalize('NFKD').replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
 async function search(q) {
   q = norm(String(q).slice(0, 80));
-  if (q.length < 4) return [];
-  let out = [...new Map([...byId, ...pool]).values()].filter(a => [a.title, ...a.alt].some(t => norm(t).includes(q))).slice(0, 15);
-  if (out.length < 5 && source !== 'offline') {
-    if (!cache.has(q)) {
-      if (cache.size > 500) cache.clear();
-      cache.set(q, queued(() => fetchList({ q })).catch(() => { cache.delete(q); return []; }));
+  if (q.length < 2) return [];
+  const catalog = [...new Map([...byId, ...pool]).values()];
+  const score = a => {
+    const titles = [a.title, ...a.alt].map(norm);
+    let best = 0;
+    for (const t of titles) {
+      if (t === q) best = Math.max(best, 1000);
+      else if (t.startsWith(q)) best = Math.max(best, 700 - t.length / 10);
+      else if (t.includes(q)) best = Math.max(best, 450 - t.indexOf(q) - t.length / 20);
+      else {
+        const words = t.split(' ');
+        if (q.split(' ').every(w => words.some(x => x.startsWith(w)))) best = Math.max(best, 250 - t.length / 20);
+      }
     }
-    const extra = await cache.get(q);
-    out = [...new Map([...out, ...extra.map(a => pool.get(a.id) || a)].map(a => [a.id, a])).values()].slice(0, 15);
+    return best;
+  };
+  const local = catalog.map(a => ({ a, score: score(a) })).filter(x => x.score > 0)
+    .sort((a, b) => b.score - a.score || (b.a.score || 0) - (a.a.score || 0))
+    .slice(0, 15).map(x => x.a);
+  // Lokalni katalog se pretražuje odmah. API se poziva samo ako nema lokalnog pogotka,
+  // i ne čeka red masovnog učitavanja stotina stranica.
+  if (local.length || source === 'offline') return local;
+  if (!cache.has(q)) {
+    if (cache.size > 500) cache.clear();
+    cache.set(q, fetchList({ q }).then(extra => {
+      extra.forEach(a => { if (a.id) pool.set(a.id, a); });
+      return extra;
+    }).catch(() => { cache.delete(q); return []; }));
   }
-  return out;
+  return (await cache.get(q)).slice(0, 15);
 }
 
 // Pitanje: najbolje ocijenjen anime unutar filtera. Pool se puni po ocjeni, pa je odgovor tačan i dok se još učitava.
