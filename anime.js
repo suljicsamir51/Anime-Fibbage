@@ -58,14 +58,19 @@ async function load() {
 }
 
 const norm = s => s.toLowerCase().normalize('NFKD').replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+const titleCache = new WeakMap();
+function titlesOf(a) {
+  let t = titleCache.get(a);
+  if (!t) titleCache.set(a, t = [a.title, ...a.alt].map(norm));
+  return t;
+}
 async function search(q) {
   q = norm(String(q).slice(0, 80));
   if (q.length < 2) return [];
   const catalog = [...new Map([...byId, ...pool]).values()];
   const score = a => {
-    const titles = [a.title, ...a.alt].map(norm);
     let best = 0;
-    for (const t of titles) {
+    for (const t of titlesOf(a)) {
       if (t === q) best = Math.max(best, 1000);
       else if (t.startsWith(q)) best = Math.max(best, 700 - t.length / 10);
       else if (t.includes(q)) best = Math.max(best, 450 - t.indexOf(q) - t.length / 20);

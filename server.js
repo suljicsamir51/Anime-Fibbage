@@ -20,7 +20,7 @@ function view(room, cid) {
     left: room.paused ?? Math.max(0, room.endsAt - Date.now()), settings: room.settings, locked: room.locked, hideCode: room.hideCode,
     question: room.q?.text, total: room.total, source: anime.getSource(), loaded: anime.pool.size,
     players: [...room.players].map(([id, p]) => ({ id: admin ? id : undefined, name: p.name, score: p.score, on: p.on, sent: room.fakes.has(id) })),
-    adminScore: room.adminScore, chatScore: [...room.players.values()].reduce((sum, p) => sum + p.score, 0), mine: room.fakes.get(cid)?.anime.title, me: me?.name,
+    adminScore: room.adminScore, chatScore: [...room.players.values()].reduce((sum, p) => sum + p.score, room.leftScore), mine: room.fakes.get(cid)?.anime.title, me: me?.name,
     options: ['choose', 'reveal'].includes(room.phase) ? room.options.map(o => ({
       title: o.anime.title.replace(/\s*\((19|20)\d\d\)/g, ''), poster: o.anime.poster,
       ...(reveal && { correct: o.correct, author: o.author, picked: o.anime.id === room.picked, score: o.anime.score, rank: o.anime.rank })
@@ -77,7 +77,7 @@ function next(room) {
   return startRound(room);
 }
 function reset(room) {
-  stop(room); room.adminScore = 0; room.players.forEach(p => p.score = 0);
+  stop(room); room.adminScore = room.leftScore = 0; room.players.forEach(p => p.score = 0);
   Object.assign(room, { phase: 'lobby', round: 0, history: [], q: null, options: [], fakes: new Map(), used: new Set() });
 }
 
@@ -96,7 +96,7 @@ function command(room, a, v) {
     return startRound(room, true);
   }
   if (a === 'end') { stop(room); room.phase = 'end'; }
-  if (a === 'reset') { room.adminScore = 0; room.players.forEach(p => p.score = 0); }
+  if (a === 'reset') { room.adminScore = room.leftScore = 0; room.players.forEach(p => p.score = 0); }
   if (a === 'lobby') reset(room);
   if (a === 'lock') room.locked = !room.locked;
   if (a === 'code') room.hideCode = !room.hideCode;
@@ -104,6 +104,7 @@ function command(room, a, v) {
   if (a === 'rounds' && [5, 10].includes(+v)) s.rounds = +v;
   if (a === 'seconds' && [30, 45, 60, 90].includes(+v)) s.seconds = +v;
   if (a === 'debounce' && [150, 250, 400].includes(+v)) s.debounce = +v;
+  if (a === 'emojis' && [0, 5, 10, 20].includes(+v)) s.emojis = +v;
   if (a === 'kick' && room.players.has(v)) {
     room.banned.add(v); room.banned.add('n:' + room.players.get(v).name.toLowerCase());
     room.players.delete(v); room.fakes.delete(v);
@@ -126,7 +127,7 @@ io.on('connection', socket => {
     if (rooms.size >= 200) return { error: 'The server is full.' };
     let code; do code = Math.random().toString(36).slice(2, 7).toUpperCase(); while (rooms.has(code) || code.length < 5);
     const room = { code, admin: cid, players: new Map(), banned: new Set(), locked: false, hideCode: false,
-      settings: { rounds: 5, seconds: 45, debounce: 250, lateJoin: true, auto: false, sound: true, anim: true } };
+      settings: { rounds: 5, seconds: 45, debounce: 250, emojis: 10, lateJoin: true, auto: false, sound: true, anim: true } };
     reset(room); rooms.set(code, room);
     return enter(room, cid);
   });
@@ -155,6 +156,21 @@ io.on('connection', socket => {
     if (a === 'pick') return pick(room, v);
     const error = command(room, a, v);
     return error && { error };
+  });
+  // igrač izlazi iz sobe, a ako izlazi host, soba se gasi za sve
+  on('leave', () => {
+    const room = current(), cid = socket.data.cid;
+    if (!room) return;
+    const host = cid === room.admin;
+    for (const x of io.sockets.sockets.values()) {
+      if (x.data.code !== room.code || (!host && x.data.cid !== cid)) continue;
+      x.data.code = null;
+      if (x !== socket) x.emit('left', { closed: host });
+    }
+    if (host) { stop(room); rooms.delete(room.code); return; }
+    room.leftScore += room.players.get(cid)?.score || 0; // bodovi ostaju chatu
+    room.players.delete(cid); room.fakes.delete(cid);
+    maybeChoose(room);
   });
   let last = 0;
   on('search', async ({ q }) => {

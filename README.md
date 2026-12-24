@@ -29,3 +29,10 @@ Dva tima: Host protiv Chata. Bodovi chata su zbir bodova svih igrača u sobi. Go
 
 ## Nove sitnice
 Emoji reakcije, obavijesti o ulasku/izlasku, avatari, napredak slanja odgovora, lično gašenje zvuka, kopiranje linka, pretraga strelicama, najbolji blefer na kraju, latice i animacije.
+
+## Update: manje štekanja, izlazak iz sobe, cozy izgled
+
+- Najviše 10 emojija na ekranu. Host u Settings može izabrati 0, 5, 10 ili 20.
+- Dugme ✨ gore desno gasi animacije samo na tvom uređaju.
+- Igrač ima **Leave room**, host ima **Close room** (gasi sobu za sve). Bodovi igrača koji izađe ostaju chatu.
+- Manje animacija, bez blura i 3D nagiba karti, pri otkrivanju se mijenja samo jedna karta, brža pretraga na serveru.

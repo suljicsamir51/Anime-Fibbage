@@ -1,33 +1,37 @@
-html{scroll-behavior:smooth}button,input,select{touch-action:manipulation;transition:border-color .2s,box-shadow .2s,transform .18s,filter .18s}
-button:active{transform:scale(.96)}
-h1{animation:glow 5s ease-in-out infinite}@keyframes glow{50%{text-shadow:0 0 44px #ff9b5080}}
+/* latice i ostale sitnice. Animira se samo transform i opacity, to grafička lako nosi */
 #petals{position:fixed;inset:0;overflow:hidden;pointer-events:none;z-index:-1}
-#petals i{position:absolute;top:-20px;width:13px;height:10px;border-radius:80% 0 80% 0;background:#ffb3d1;opacity:.35;animation:petal linear infinite}
-@keyframes petal{to{transform:translate(90px,108vh) rotate(540deg)}}
-.calm #petals,.calm h1{display:none;animation:none}.calm h1{display:block}
-#mute{position:fixed;top:10px;right:10px;z-index:6;width:42px;height:42px;padding:0;border-radius:50%;background:#171e32cc;border-color:var(--line);box-shadow:none}
+#petals i{position:absolute;top:-20px;width:12px;height:9px;border-radius:80% 0 80% 0;background:#f3b7ab;opacity:.3;animation:petal linear infinite}
+@keyframes petal{to{transform:translate(80px,108vh) rotate(360deg)}}
+
+#mute,#lite{position:fixed;top:10px;right:10px;z-index:6;width:42px;height:42px;padding:0;border-radius:50%;background:var(--panel)}
+#lite{right:60px}
+
 #toasts{position:fixed;top:60px;left:0;right:0;z-index:9;pointer-events:none}
-#toasts p{width:max-content;max-width:90vw;margin:0 auto 8px;padding:10px 18px;background:#232c49f2;border:1px solid var(--purple);border-radius:99px;font-weight:800;box-shadow:0 10px 30px #0008;animation:pop .3s cubic-bezier(.2,1.4,.4,1) both}
-@keyframes pop{from{opacity:0;transform:translateY(-14px) scale(.9)}}
-#progress{max-width:420px;margin:-10px auto 20px;color:var(--muted);font-weight:700}
-#progress i{display:block;height:8px;margin-top:6px;border-radius:8px;background:linear-gradient(90deg,var(--green) var(--w),#29304a var(--w))}
+#toasts p{width:max-content;max-width:90vw;margin:0 auto 8px;padding:9px 18px;background:var(--panel2);border:1px solid var(--amber);border-radius:99px;font-weight:800;animation:enter .25s both}
+
+#progress{max-width:400px;margin:-8px auto 20px;color:var(--muted);font-weight:700}
+#progress i{display:block;height:8px;margin-top:6px;border-radius:8px;background:linear-gradient(90deg,var(--green) var(--w),var(--panel2) var(--w))}
+
 #reacts{display:flex;justify-content:center;flex-wrap:wrap;gap:8px;margin:18px 0}
-#reacts button{width:46px;height:46px;padding:0;font-size:22px;border-radius:50%;background:#171e32;border-color:var(--line);box-shadow:none}
-.float{position:fixed;bottom:80px;z-index:8;font-size:40px;pointer-events:none;animation:float 2.5s ease-out both}
-.float small{display:block;font-size:11px;font-weight:800}@keyframes float{15%{opacity:1;scale:1.25}to{opacity:0;transform:translateY(-55vh);scale:1}}
-.chips span{animation:pop .35s both}.chips span:before{content:attr(data-face) " "}
-.join button{margin-top:10px}
-.deal #question,.deal #search{animation:enter .45s both}
-.deal #stage .card:not(.fresh){animation:enter .5s both}
-.deal #stage .card:nth-child(2){animation-delay:.08s}.deal #stage .card:nth-child(3){animation-delay:.16s}.deal #stage .card:nth-child(4){animation-delay:.24s}
-@keyframes enter{from{opacity:0;transform:translateY(22px) scale(.96)}}
-.card img{transition:transform .35s}.card:hover img{transform:scale(1.025)}
-img.noimg{min-height:60px;background:linear-gradient(135deg,#2a2550,#4a2a45)}
-#results{animation:enter .25s both}#results:empty{display:none}#results button:focus-visible{border-color:var(--orange)}
-.loading{animation:blink 1s ease-in-out infinite alternate}@keyframes blink{to{opacity:.35}}
-.team.bump{animation:bump .5s}@keyframes bump{40%{transform:scale(1.07)}}
-#time{transition:transform .2s}#time.low{animation:bump 1s infinite}
-#how{margin:8px 0 0;padding:14px 0 0 20px;border-top:1px solid var(--line);text-align:left;color:var(--muted);font-size:13px}
-*{scrollbar-width:thin;scrollbar-color:#59498a transparent}
-@media(max-width:600px){h1{font-size:40px}#reacts button{width:42px;height:42px}}
-@media(prefers-reduced-motion:reduce){#petals{display:none}html{scroll-behavior:auto}}
+#reacts button{width:46px;height:46px;padding:0;font-size:22px;border-radius:50%}
+.float{position:fixed;bottom:80px;z-index:8;font-size:40px;pointer-events:none;animation:float 2.3s ease-out both}
+.float small{display:block;font-size:11px;font-weight:800}
+@keyframes float{from{opacity:0}15%{opacity:1}to{opacity:0;transform:translateY(-45vh)}}
+
+.chips span:before{content:attr(data-face) " "}
+.deal #question,.deal #search,.deal #stage .card:not(.fresh){animation:enter .3s both}
+@keyframes enter{from{opacity:0;transform:translateY(14px)}}
+img.noimg{min-height:60px;background:linear-gradient(135deg,#4a3538,#5a3f36)}
+.loading{color:var(--muted)}
+.team.bump{animation:bump .4s}
+@keyframes bump{40%{transform:scale(1.05)}}
+
+.calm #petals{display:none}
+.calm *{animation:none!important;transition:none!important}
+.calm .float{display:block;animation:float 2.3s linear both!important}
+.calm .confetti{display:none}
+
+@media(max-width:600px){
+  h1{font-size:38px}
+  #reacts button{width:42px;height:42px}
+}
