@@ -49,11 +49,11 @@ async function load() {
           if (source !== api) { pool.clear(); source = api; }
           fresh.forEach((a, id) => pool.set(id, a));
         }
-      } catch (e) { console.log('Učitavanje', api, page, e.message); await sleep(5000 * ++fails); }
+      } catch (e) { console.log('Loading', api, page, e.message); await sleep(5000 * ++fails); }
     }
-    if (source === api) return console.log(`Učitano ${pool.size} anime (${source})`);
+    if (source === api) return console.log(`Loaded ${pool.size} anime (${source})`);
   }
-  console.log('API-ji ne rade, koristim rezervnu bazu.');
+  console.log('APIs unavailable, using the offline list.');
   setTimeout(load, 6e5);
 }
 

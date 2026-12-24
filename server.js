@@ -32,7 +32,7 @@ function timer(room, ms, fn) {
 function stop(room) { clearTimeout(room.t); room.endsAt = 0; room.paused = null; }
 function startRound(room, repeat) {
   const q = anime.question(room.used);
-  if (!q) return 'Anime baza se još učitava, pokušaj za par sekundi.';
+  if (!q) return 'The anime list is still loading. Try again in a few seconds.';
   if (!repeat) room.round++;
   room.used.add(q.answer.id);
   Object.assign(room, { q, phase: 'submit', fakes: new Map(), options: [], picked: null });
@@ -55,10 +55,10 @@ function choose(room) {
 }
 function pick(room, i) {
   const o = room.options[i];
-  if (room.paused != null) return { error: 'Prvo nastavi igru.' };
+  if (room.paused != null) return { error: 'Resume the game first.' };
   if (room.phase !== 'choose' || !o) return;
   room.picked = o.anime.id; room.phase = 'reveal';
-  let result = 'Niko nije dobio bodove';
+  let result = 'Nobody scored';
   if (o.correct) { room.adminScore += 1000; result = 'Streamer +1000'; }
   else { const p = room.players.get(o.cid); if (p) { p.score += 1000; result = `${p.name} +1000`; } }
   room.history.push({ round: room.round, question: room.q.text, answer: room.q.answer.title, picked: o.anime.title, result });
@@ -77,7 +77,7 @@ function reset(room) {
 function command(room, a, v) {
   const s = room.settings;
   if (a === 'start' && ['lobby', 'end'].includes(room.phase)) {
-    if (!room.players.size) return 'Potreban je bar jedan igrač.';
+    if (!room.players.size) return 'You need at least one player.';
     reset(room); return startRound(room);
   }
   if (a === 'next' && room.phase === 'reveal' && room.paused == null) return next(room);
@@ -85,7 +85,7 @@ function command(room, a, v) {
   if (a === 'resume' && room.paused != null) timer(room, room.paused, room.after);
   else if (a === 'resume') return;
   if (['restart', 'skip'].includes(a) && ['submit', 'choose'].includes(room.phase)) {
-    if (a === 'skip') { room.history.push({ round: room.round, question: room.q.text, result: 'Preskočeno' }); return next(room); }
+    if (a === 'skip') { room.history.push({ round: room.round, question: room.q.text, result: 'Skipped' }); return next(room); }
     return startRound(room, true);
   }
   if (a === 'end') { stop(room); room.phase = 'end'; }
@@ -107,14 +107,14 @@ function command(room, a, v) {
 io.on('connection', socket => {
   const on = (ev, fn) => socket.on(ev, async (d, ack) => {
     if (typeof ack !== 'function') return;
-    try { ack(await fn(d || {}) || {}); } catch (e) { console.error(e); ack({ error: 'Greška na serveru.' }); }
+    try { ack(await fn(d || {}) || {}); } catch (e) { console.error(e); ack({ error: 'Server error.' }); }
   });
   const enter = (room, cid) => { socket.data = { code: room.code, cid }; setImmediate(sync, room); return { code: room.code }; };
   const current = () => rooms.get(socket.data.code);
 
   on('create', ({ cid }) => {
-    if (typeof cid !== 'string' || cid.length < 16) return { error: 'Neispravan zahtjev.' };
-    if (rooms.size >= 200) return { error: 'Server je pun.' };
+    if (typeof cid !== 'string' || cid.length < 16) return { error: 'Invalid request.' };
+    if (rooms.size >= 200) return { error: 'The server is full.' };
     let code; do code = Math.random().toString(36).slice(2, 7).toUpperCase(); while (rooms.has(code) || code.length < 5);
     const room = { code, admin: cid, players: new Map(), banned: new Set(), locked: false, hideCode: false,
       settings: { rounds: 5, seconds: 45, debounce: 700, lateJoin: true, auto: false, sound: true, anim: true } };
@@ -123,18 +123,18 @@ io.on('connection', socket => {
   });
   on('join', ({ cid, code, name }) => {
     const room = rooms.get(String(code).toUpperCase());
-    if (!room) return { error: 'Soba ne postoji.', gone: true };
-    if (typeof cid !== 'string' || cid.length < 16) return { error: 'Neispravan zahtjev.' };
+    if (!room) return { error: 'That room doesn’t exist.', gone: true };
+    if (typeof cid !== 'string' || cid.length < 16) return { error: 'Invalid request.' };
     if (cid === room.admin) return enter(room, cid);
     name = String(name || '').trim().slice(0, 20);
     let p = room.players.get(cid);
-    if (room.banned.has(cid) || (!p && room.banned.has('n:' + name.toLowerCase()))) return { error: 'Izbačen si iz ove sobe.', gone: true };
+    if (room.banned.has(cid) || (!p && room.banned.has('n:' + name.toLowerCase()))) return { error: 'You were removed from this room.', gone: true };
     if (!p) {
-      if (!name) return { error: 'Upiši username.' };
-      if (room.locked) return { error: 'Soba je zaključana.' };
-      if (room.players.size >= 25) return { error: 'Soba je puna (25/25).' };
-      if (room.phase !== 'lobby' && !room.settings.lateJoin) return { error: 'Kasno priključivanje je isključeno.' };
-      if ([...room.players.values()].some(x => x.name.toLowerCase() === name.toLowerCase())) return { error: 'Username je zauzet.' };
+      if (!name) return { error: 'Enter a username.' };
+      if (room.locked) return { error: 'This room is locked.' };
+      if (room.players.size >= 25) return { error: 'The room is full (25/25).' };
+      if (room.phase !== 'lobby' && !room.settings.lateJoin) return { error: 'Joining mid-game is turned off.' };
+      if ([...room.players.values()].some(x => x.name.toLowerCase() === name.toLowerCase())) return { error: 'That username is taken.' };
       room.players.set(cid, p = { name, score: 0 });
     }
     p.on = true;
@@ -142,7 +142,7 @@ io.on('connection', socket => {
   });
   on('cmd', ({ a, v }) => {
     const room = current();
-    if (!room || socket.data.cid !== room.admin) return { error: 'Samo admin to može.' };
+    if (!room || socket.data.cid !== room.admin) return { error: 'Only the host can do that.' };
     if (a === 'pick') return pick(room, v);
     const error = command(room, a, v);
     return error && { error };
@@ -156,14 +156,14 @@ io.on('connection', socket => {
   on('submit', async ({ id, q }) => {
     const room = current(), cid = socket.data.cid;
     const open = () => room && room.phase === 'submit' && room.paused == null && room.players.has(cid);
-    if (!open()) return { error: 'Slanje trenutno nije moguće.' };
+    if (!open()) return { error: 'You can’t submit right now.' };
     const round = room.q;
     const a = anime.get(id) || (await anime.search(q)).find(x => x.id === id);
-    if (!open() || room.q !== round) return { error: 'Vrijeme je isteklo.' };
-    if (!a) return { error: 'Nepoznat anime.' };
-    if (room.fakes.has(cid)) return { error: 'Već si poslao odgovor.' };
-    if (a.id === room.q.answer.id) return { error: 'To je tačan odgovor, izaberi drugi.' };
-    if ([...room.fakes.values()].some(f => f.anime.id === a.id)) return { error: 'Taj anime je već zauzet.' };
+    if (!open() || room.q !== round) return { error: 'Time’s up.' };
+    if (!a) return { error: 'Unknown anime.' };
+    if (room.fakes.has(cid)) return { error: 'You already submitted an answer.' };
+    if (a.id === room.q.answer.id) return { error: 'That’s the correct answer. Pick a different one.' };
+    if ([...room.fakes.values()].some(f => f.anime.id === a.id)) return { error: 'Someone already picked that anime.' };
     room.fakes.set(cid, { anime: a, author: room.players.get(cid).name, cid });
     // svi spojeni igrači su poslali: ne čekaj istek vremena
     if ([...room.players].every(([k, p]) => !p.on || room.fakes.has(k))) choose(room); else sync(room);
@@ -176,4 +176,4 @@ io.on('connection', socket => {
 // brisanje soba u kojima 2 sata nema nikakve aktivnosti
 setInterval(() => rooms.forEach((r, c) => { if (Date.now() - r.touched > 72e5) { stop(r); rooms.delete(c); } }), 6e5);
 anime.load();
-server.listen(process.env.PORT || 3000, () => console.log('Server radi'));
+server.listen(process.env.PORT || 3000, () => console.log('Server running'));
