@@ -105,7 +105,7 @@ function render() {
   put($('stage'), s.phase === 'submit' && s.mine ? `<p class="sent">Locked in: <b>${esc(s.mine)}</b></p>` : s.options.map((o, i) => {
     const up = s.phase === 'reveal' && order.indexOf(i) < shown, fresh = up && order.indexOf(i) === shown - 1;
     const can = s.admin && s.phase === 'choose';
-    return `<${can ? 'button data-a="pick" data-v="' + i + '"' : 'div'} class="card ${up && o.correct ? 'correct' : ''} ${up && !o.correct ? 'incorrect' : ''} ${fresh ? 'fresh' : ''} ${o.picked ? 'picked' : ''}"><img src="${esc(o.poster)}" alt=""><h3>${esc(o.title)}</h3><p>${o.year || ''}</p>${
+    return `<${can ? 'button data-a="pick" data-v="' + i + '"' : 'div'} class="card ${up && o.correct ? 'correct' : ''} ${up && !o.correct ? 'incorrect' : ''} ${fresh ? 'fresh' : ''} ${o.picked ? 'picked' : ''}"><img src="${esc(o.poster)}" alt=""><h3>${esc(o.title)}</h3>${
       up ? `<p>${{ jikan: 'MAL', anilist: 'AniList', offline: 'Score' }[s.source]} ${o.score || '?'}, rank #${o.rank || '?'}</p><p>${o.correct ? 'Correct answer' : 'Bluff by ' + esc(o.author)}</p>${o.picked ? '<p class="tag">Host\'s pick</p>' : ''}`
       : s.phase === 'reveal' ? `<p class="wait">?</p>${o.picked ? '<p class="tag">Host\'s pick</p>' : ''}` : ''}</${can ? 'button' : 'div'}>`;
   }).join(''));
@@ -123,7 +123,13 @@ function render() {
       <div class="danger">${['submit', 'choose'].includes(s.phase) ? btn('restart', 'Restart round') + btn('skip', 'Skip question') : ''}${btn('reset', 'Reset scores')}${playing ? btn('end', 'End game') : ''}</div>
       <p>${s.loaded} anime loaded (${s.source})</p></div>`)].join(''));
   if (hiding) return; // scores and history only after the last card
-  put($('board'), `<h3>Scoreboard</h3><table><tr class="streamer"><td>Host</td><td>${s.adminScore}</td>${s.admin ? '<td></td>' : ''}</tr>${[...s.players].sort((a, b) => b.score - a.score).map((p, i) =>
+  const host = s.adminScore, chat = s.chatScore, share = host + chat ? Math.round(host / (host + chat) * 100) : 50;
+  const lead = host > chat ? 'host' : chat > host ? 'chat' : '';
+  const side = (key, label, score) => `<div class="team ${key} ${lead === key ? 'lead' : ''}"><span>${label}</span><b>${score}</b></div>`;
+  put($('versus'), s.phase === 'lobby' ? '' : `${side('host', 'Host', host)}<em>VS</em>${side('chat', `Chat (${s.players.length})`, chat)}<div class="meter"><i></i></div>`);
+  $('versus').style.setProperty('--share', Math.max(4, Math.min(96, share)) + '%');
+  put($('winner'), s.phase !== 'end' ? '' : `<div class="banner ${lead}">${lead === 'host' ? 'Host wins!' : lead === 'chat' ? 'Chat wins!' : 'It’s a draw!'}<small>${host} : ${chat}</small></div>`);
+  put($('board'), `<h3>Chat players</h3><table>${[...s.players].sort((a, b) => b.score - a.score).map((p, i) =>
     `<tr><td>${i + 1}. ${esc(p.name)}${p.on ? '' : ' (offline)'}${p.sent && s.phase === 'submit' ? ' ✓' : ''}</td><td>${p.score}</td>${s.admin ? `<td><button class="kick" data-a="kick" data-v="${p.id}" aria-label="Remove ${esc(p.name)}" title="Remove player">✕</button></td>` : ''}</tr>`).join('')}</table>`);
   put($('history'), s.history.length ? fold('hist', 'Round history', s.history.map(h => `<p>${h.round}. ${esc(h.question)} ${h.answer ? `Answer: ${esc(h.answer)}. Picked: ${esc(h.picked)}.` : ''} ${esc(h.result)}</p>`).join('')) : '');
 }

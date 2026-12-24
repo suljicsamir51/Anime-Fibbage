@@ -15,6 +15,9 @@ Svaki novi commit pokreće deploy (i briše aktivne sobe).
 Streamer klikne "Kreiraj sobu" i šalje igračima link `https://tvoja-app.onrender.com/?room=KOD`.
 Streamer i admin ekran su vezani za browser u kojem je soba kreirana.
 
+## Bodovanje
+Dva tima: Host protiv Chata. Bodovi chata su zbir bodova svih igrača u sobi. Godine se ne prikazuju na karticama s odgovorima.
+
 ## Update: Anime Fibbage refresh
 
 - Anime lookup now searches the local catalogue immediately and ranks exact/prefix title matches first. Remote fallback searches no longer wait behind the long-running catalogue import queue.

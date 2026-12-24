@@ -13,9 +13,9 @@ function view(room, cid) {
     left: room.paused ?? Math.max(0, room.endsAt - Date.now()), settings: room.settings, locked: room.locked, hideCode: room.hideCode,
     question: room.q?.text, total: room.total, source: anime.getSource(), loaded: anime.pool.size,
     players: [...room.players].map(([id, p]) => ({ id: admin ? id : undefined, name: p.name, score: p.score, on: p.on, sent: room.fakes.has(id) })),
-    adminScore: room.adminScore, mine: room.fakes.get(cid)?.anime.title, me: me?.name,
+    adminScore: room.adminScore, chatScore: [...room.players.values()].reduce((sum, p) => sum + p.score, 0), mine: room.fakes.get(cid)?.anime.title, me: me?.name,
     options: ['choose', 'reveal'].includes(room.phase) ? room.options.map(o => ({
-      title: o.anime.title, poster: o.anime.poster, year: o.anime.year,
+      title: o.anime.title.replace(/\s*\((19|20)\d\d\)/g, ''), poster: o.anime.poster,
       ...(reveal && { correct: o.correct, author: o.author, picked: o.anime.id === room.picked, score: o.anime.score, rank: o.anime.rank })
     })) : [],
     history: room.history
@@ -59,8 +59,8 @@ function pick(room, i) {
   if (room.phase !== 'choose' || !o) return;
   room.picked = o.anime.id; room.phase = 'reveal';
   let result = 'Nobody scored';
-  if (o.correct) { room.adminScore += 1000; result = 'Streamer +1000'; }
-  else { const p = room.players.get(o.cid); if (p) { p.score += 1000; result = `${p.name} +1000`; } }
+  if (o.correct) { room.adminScore += 1000; result = 'Host +1000'; }
+  else { const p = room.players.get(o.cid); if (p) { p.score += 1000; result = `Chat +1000 (${p.name})`; } }
   room.history.push({ round: room.round, question: room.q.text, answer: room.q.answer.title, picked: o.anime.title, result });
   if (room.settings.auto) timer(room, room.total = 15000, () => next(room));
   sync(room);
