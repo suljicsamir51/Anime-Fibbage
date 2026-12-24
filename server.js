@@ -4,6 +4,13 @@ const app = express(), server = http.createServer(app), io = new Server(server);
 app.get('/qr.js', (req, res) => res.sendFile(require.resolve('qrcode-generator')));
 app.use(express.static(__dirname + '/public'));
 const rooms = new Map();
+const validCid = c => typeof c === 'string' && /^[a-f0-9]{32}$/.test(c);
+// kad su svi spojeni igrači poslali, ne čekaj istek vremena
+function maybeChoose(room) {
+  const on = [...room.players].filter(([, p]) => p.on);
+  if (room.phase === 'submit' && room.paused == null && room.fakes.size && on.length && on.every(([k]) => room.fakes.has(k))) return choose(room);
+  sync(room);
+}
 const shuffle = a => a.map(v => [Math.random(), v]).sort((x, y) => x[0] - y[0]).map(v => v[1]);
 
 function view(room, cid) {
@@ -101,6 +108,7 @@ function command(room, a, v) {
     room.banned.add(v); room.banned.add('n:' + room.players.get(v).name.toLowerCase());
     room.players.delete(v); room.fakes.delete(v);
     for (const x of io.sockets.sockets.values()) if (x.data.code === room.code && x.data.cid === v) { x.data.code = null; x.emit('kicked'); }
+    return maybeChoose(room);
   }
   sync(room);
 }
@@ -114,7 +122,7 @@ io.on('connection', socket => {
   const current = () => rooms.get(socket.data.code);
 
   on('create', ({ cid }) => {
-    if (typeof cid !== 'string' || cid.length < 16) return { error: 'Invalid request.' };
+    if (!validCid(cid)) return { error: 'Invalid request.' };
     if (rooms.size >= 200) return { error: 'The server is full.' };
     let code; do code = Math.random().toString(36).slice(2, 7).toUpperCase(); while (rooms.has(code) || code.length < 5);
     const room = { code, admin: cid, players: new Map(), banned: new Set(), locked: false, hideCode: false,
@@ -125,7 +133,7 @@ io.on('connection', socket => {
   on('join', ({ cid, code, name }) => {
     const room = rooms.get(String(code).toUpperCase());
     if (!room) return { error: 'That room doesn’t exist.', gone: true };
-    if (typeof cid !== 'string' || cid.length < 16) return { error: 'Invalid request.' };
+    if (!validCid(cid)) return { error: 'Invalid request.' };
     if (cid === room.admin) return enter(room, cid);
     name = String(name || '').trim().slice(0, 20);
     let p = room.players.get(cid);
@@ -166,12 +174,19 @@ io.on('connection', socket => {
     if (a.id === room.q.answer.id) return { error: 'That’s the correct answer. Pick a different one.' };
     if ([...room.fakes.values()].some(f => f.anime.id === a.id)) return { error: 'Someone already picked that anime.' };
     room.fakes.set(cid, { anime: a, author: room.players.get(cid).name, cid });
-    // svi spojeni igrači su poslali: ne čekaj istek vremena
-    if ([...room.players].every(([k, p]) => !p.on || room.fakes.has(k))) choose(room); else sync(room);
+    maybeChoose(room);
+  });
+  let lastReact = 0;
+  on('react', ({ e }) => {
+    const room = current(), cid = socket.data.cid;
+    if (!room || !['😂', '🔥', '😱', '👏', '🤔', '💜'].includes(e) || Date.now() - lastReact < 700) return;
+    if (cid !== room.admin && !room.players.has(cid)) return;
+    lastReact = Date.now();
+    for (const x of io.sockets.sockets.values()) if (x.data.code === room.code) x.emit('react', { e, name: room.players.get(cid)?.name || 'Host' });
   });
   socket.on('disconnect', () => {
     const room = current(), p = room?.players.get(socket.data.cid);
-    if (p) { p.on = [...io.sockets.sockets.values()].some(s => s.data.code === room.code && s.data.cid === socket.data.cid); sync(room); }
+    if (p) { p.on = [...io.sockets.sockets.values()].some(s => s.data.code === room.code && s.data.cid === socket.data.cid); maybeChoose(room); }
   });
 });
 // brisanje soba u kojima 2 sata nema nikakve aktivnosti

@@ -21,7 +21,7 @@ function tone(freq, start, duration, volume = .035, type = 'sine') {
   osc.connect(gain).connect(audio.destination); osc.start(audio.currentTime + start); osc.stop(audio.currentTime + start + duration + .03);
 }
 function beep(kind = 'tap') {
-  if (!audio || !S?.settings.sound) return;
+  if (!audio || !S?.settings.sound || localStorage.mute) return;
   const sounds = {
     tap: [[660, 0, .11, .025], [880, .045, .14, .018]],
     reveal: [[523, 0, .2, .025], [659, .08, .24, .025], [784, .16, .34, .025]],

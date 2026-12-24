@@ -26,3 +26,6 @@ Dva tima: Host protiv Chata. Bodovi chata su zbir bodova svih igrača u sobi. Go
 - Replaced harsh oscillator beeps with short, softer synthesized UI chimes.
 - The host can use **Back to lobby** after a finished match; this clears the round history and scores while keeping the room and players.
 - Refreshed the layout, scoreboard, lobby, cards, timer, and host settings panel with a dark purple/orange visual theme.
+
+## Nove sitnice
+Emoji reakcije, obavijesti o ulasku/izlasku, avatari, napredak slanja odgovora, lično gašenje zvuka, kopiranje linka, pretraga strelicama, najbolji blefer na kraju, latice i animacije.
